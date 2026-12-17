@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyclone Kaani – Form 2: Site Damage Record</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#172033;background:#f3f6fa}
+*{box-sizing:border-box}body{margin:0;padding:22px}.wrap{max-width:1000px;margin:auto}
+header,.panel,.site{background:#fff;border:1px solid #dbe2ea;border-radius:12px;padding:20px;margin-bottom:16px}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:0 0 14px}p{color:#536176;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #c8d2df;border-radius:7px;font:inherit;background:#fff}
+textarea{min-height:76px;resize:vertical}.field{min-width:0}
+.full{grid-column:1/-1}.hint{font-size:12px;color:#637187;font-weight:400}
+button{border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer}
+.primary{background:#1457a6;color:white}.secondary{background:#e8eef6;color:#18304e}.danger{background:#fff0f0;color:#a32626}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.site-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.site-head h2{margin:0}.photo-list{margin-top:8px;font-size:13px;color:#536176}
+.status{padding:12px;border-radius:8px;background:#eef4fb;margin-top:14px;white-space:pre-wrap}
+small{color:#64748b}
+@media(max-width:650px){body{padding:10px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.site-head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>CYCLONE KAANI · QUICK DAMAGE ASSESSMENT</h1>
+  <h2>FORM 2 — Site damage record</h2>
+  <p>Complete one record for each building or site visited. Record critical damage using observed facts, not guesses. If time is short, enter the site, damage grade and photographs first, then complete the remaining fields.</p>
+  <p><strong>Damage grade:</strong> 0 = no visible damage · 1 = minor · 2 = significant · 3 = severe / critical. Confirm the grading definitions used by your assessment team.</p>
+</header>
+
+<section class="panel">
+<h2>Submission details</h2>
+<div class="grid">
+ <div class="field"><label for="preparedBy">Submitted by / team</label><input id="preparedBy" autocomplete="name" placeholder="Name(s) and position"></div>
+ <div class="field"><label for="telephone">Contact telephone</label><input id="telephone" type="tel" placeholder="Telephone number"></div>
+ <div class="field"><label for="preparedAt">Date and time prepared</label><input id="preparedAt" type="datetime-local"></div>
+ <div class="field"><label for="checkedBy">Checked by</label><input id="checkedBy" placeholder="Name and position"></div>
+</div>
+</section>
+
+<div id="sites"></div>
+<div class="actions">
+ <button type="button" class="secondary" id="addSite">+ Add another site record</button>
+ <button type="button" class="primary" id="submit">Submit all records</button>
+</div>
+<div id="status" class="status" role="status">Configure the Power Automate URL in this file before submitting.</div>
+<p><small>Photos are sent to Power Automate as Base64 data. Large images may exceed your flow's request or connector limits; resize photos before upload if necessary.</small></p>
+</div>
+
+<template id="siteTemplate">
+<section class="site">
+ <div class="site-head"><h2>Site record <span class="number"></span></h2><button type="button" class="danger remove">Remove site</button></div>
+ <div class="grid">
+  <div class="field"><label>Site list number and name</label><input data-field="siteName" required placeholder="e.g. 1, Malé Friday Mosque"></div>
+  <div class="field"><label>Date, time and recorder</label><input data-field="dateTimeRecorder" required placeholder="e.g. 17 Dec 2026, 10:30, team members"></div>
+  <div class="field full"><label>Weather and water level at the time</label><textarea data-field="weatherWater" placeholder="Describe observed weather and water level"></textarea></div>
+  <div class="field"><label>Damage grade (0 to 3)</label><select data-field="damageGrade" required><option value="">Select grade</option><option value="0">0 — No visible damage</option><option value="1">1 — Minor</option><option value="2">2 — Significant</option><option value="3">3 — Severe / critical</option></select></div>
+  <div class="field"><label>Parts damaged <span class="hint">(roof, walls, floor, openings, foundation, fittings)</span></label><textarea data-field="partsDamaged"></textarea></div>
+  <div class="field"><label>Cause seen <span class="hint">(wind, surge, flood, rain, fallen tree)</span></label><textarea data-field="causeSeen"></textarea></div>
+  <div class="field"><label>Water, mud, debris or mould present</label><textarea data-field="waterMudDebrisMould"></textarea></div>
+  <div class="field"><label>Immediate risk <span class="hint">(collapse, more rain, theft)</span></label><textarea data-field="immediateRisk"></textarea></div>
+  <div class="field"><label>Safe to enter?</label><select data-field="safeToEnter"><option value="">Select</option><option>Yes</option><option>No</option><option>Wait for engineer</option></select></div>
+  <div class="field full"><label>Urgent action, and by whom</label><textarea data-field="urgentAction"></textarea></div>
+  <div class="field"><label>Compared with earlier photographs?</label><select data-field="comparedEarlier"><option value="">Select</option><option>Yes</option><option>No</option><option>Not available</option></select></div>
+  <div class="field"><label>Photographs <span class="hint">Select multiple images</span></label><input data-field="photos" type="file" accept="image/*" multiple><div class="photo-list" data-photo-list>No photos selected.</div></div>
+ </div>
+</section>
+</template>
+
+<script>
+/* IMPORTANT: paste your Power Automate HTTP POST trigger URL here.
+   The URL is a secret bearer link. Do not publish this page publicly with
+   the URL embedded unless you have an authenticated server-side relay. */
+const POWER_AUTOMATE_URL = "https://default273c8bd49ad24ff6a8e423b0723952.ee.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/19/workflows/f1d75cf558e643c18ab345a4e8a2292c/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=eiF2s03tVtsEGdWYbi5uaESCUlFzYRLfHg8Cv1XeKdw";
+const root = document.getElementById('sites');
+const statusBox = document.getElementById('status');
+const template = document.getElementById('siteTemplate');
+
+function addSite(){
+ const node = template.content.firstElementChild.cloneNode(true);
+ node.querySelector('.remove').addEventListener('click',()=>{node.remove(); renumber();});
+ node.querySelector('[data-field="photos"]').addEventListener('change',e=>{
+   const files=[...e.target.files];
+   node.querySelector('[data-photo-list]').textContent=files.length ? files.map((f,i)=>`${i+1}. ${f.name}`).join('\n') : 'No photos selected.';
+ });
+ root.appendChild(node); renumber();
+}
+function renumber(){[...root.querySelectorAll('.site')].forEach((s,i)=>s.querySelector('.number').textContent=i+1);}
+function safeName(s){return (s||'Site').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,70)||'Site';}
+function readFile(file){return new Promise((resolve,reject)=>{
+ const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file);
+});}
+async function submitForm(){
+ if(!root.querySelector('.site')){alert('Add at least one site record.');return;}
+ if(!document.getElementById('preparedBy').value.trim()){alert('Enter the submitted by / team details.');return;}
+ if(POWER_AUTOMATE_URL.includes('PASTE_YOUR_')){alert('Add your Power Automate HTTP POST URL in the HTML file first.');return;}
+ const btn=document.getElementById('submit');btn.disabled=true;btn.textContent='Submitting…';
+ try{
+  const sites=[];
+  for(const [idx,card] of [...root.querySelectorAll('.site')].entries()){
+   const get=k=>card.querySelector(`[data-field="${k}"]`);
+   const siteName=get('siteName').value.trim();
+   if(!siteName || !get('damageGrade').value) throw new Error(`Complete site name and damage grade for record ${idx+1}.`);
+   const photoFiles=[...get('photos').files];
+   const photos=[];
+   for(let p=0;p<photoFiles.length;p++){
+    const file=photoFiles[p], ext=(file.name.match(/\.[^.]+$/)||['.jpg'])[0].toLowerCase();
+    const filename=`${String(idx+1).padStart(2,'0')}_${safeName(siteName)}_${String(p+1).padStart(3,'0')}${ext}`;
+    photos.push({sequence:p+1,originalName:file.name,fileName:filename,contentType:file.type||'image/jpeg',contentBase64:await readFile(file)});
+   }
+   sites.push({
+    entryNumber:idx+1,siteName,dateTimeRecorder:get('dateTimeRecorder').value,
+    weatherWater:get('weatherWater').value,damageGrade:get('damageGrade').value,
+    partsDamaged:get('partsDamaged').value,causeSeen:get('causeSeen').value,
+    waterMudDebrisMould:get('waterMudDebrisMould').value,immediateRisk:get('immediateRisk').value,
+    safeToEnter:get('safeToEnter').value,urgentAction:get('urgentAction').value,
+    comparedEarlier:get('comparedEarlier').value,photographsCount:photos.length,
+    photoFileNames:photos.map(x=>x.fileName).join('; '),photos
+   });
+  }
+  const payload={
+   formName:'Cyclone Kaani - Form 2 Site Damage Record',
+   submissionId:crypto.randomUUID?crypto.randomUUID():String(Date.now()),
+   submittedAt:new Date().toISOString(),
+   listDetails:{
+    preparedBy:document.getElementById('preparedBy').value.trim(),
+    telephone:document.getElementById('telephone').value.trim(),
+    preparedAt:document.getElementById('preparedAt').value,
+    checkedBy:document.getElementById('checkedBy').value.trim()
+   },sites
+  };
+  const response=await fetch(POWER_AUTOMATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!response.ok) throw new Error(`Power Automate returned HTTP ${response.status}. Check the flow run history.`);
+  statusBox.textContent='Submission sent successfully. Check the Power Automate run history to confirm that Excel rows and photo files were created.';
+  document.getElementById('submit').textContent='Submitted';
+ }catch(err){
+  statusBox.textContent='Submission failed: '+err.message;
+  btn.disabled=false;btn.textContent='Submit all records';
+ }
+}
+document.getElementById('addSite').addEventListener('click',addSite);
+document.getElementById('submit').addEventListener('click',submitForm);
+addSite();
+</script>
+</body>
+</html>
