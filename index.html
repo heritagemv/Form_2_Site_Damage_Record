@@ -48,8 +48,8 @@ small{color:#64748b}
  <button type="button" class="secondary" id="addSite">+ Add another site record</button>
  <button type="button" class="primary" id="submit">Submit all records</button>
 </div>
-<div id="status" class="status" role="status">Configure the Power Automate URL in this file before submitting.</div>
-<p><small>Photos are sent to Power Automate as Base64 data. Large images may exceed your flow's request or connector limits; resize photos before upload if necessary.</small></p>
+<div id="status" class="status" role="status">Double check the fields before submitting.</div>
+<p><small>Large images may exceed your flow's request or connector limits; resize photos before upload if necessary.</small></p>
 </div>
 
 <template id="siteTemplate">
@@ -136,7 +136,7 @@ async function submitForm(){
   };
   const response=await fetch(POWER_AUTOMATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!response.ok) throw new Error(`Power Automate returned HTTP ${response.status}. Check the flow run history.`);
-  statusBox.textContent='Submission sent successfully. Check the Power Automate run history to confirm that Excel rows and photo files were created.';
+  statusBox.textContent='Submission sent successfully.';
   document.getElementById('submit').textContent='Submitted';
  }catch(err){
   statusBox.textContent='Submission failed: '+err.message;
